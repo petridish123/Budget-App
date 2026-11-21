@@ -7,7 +7,13 @@ This is a two-part project. The first part is creating a scheduler on my raspber
 I used AI to generate this. I will make a different flowchart if my workflow changes, but this is accurate to what I am doing.
 <img width="1408" height="768" alt="Gemini_Generated_Image_neaceaneaceaneac" src="https://github.com/user-attachments/assets/ddde7953-2d8a-4b44-90ca-a054fab5a78b" />
 
-
+Sql table:
+|Transactions table col name|type|
+|-|-|
+|id|bigint|
+|date|datetime|
+|transaction_name|varcahr(30)|
+|trans_amount|float|
 
 
 # Time Tracking
