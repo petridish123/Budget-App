@@ -14,4 +14,6 @@ I used AI to generate this. I will make a different flowchart if my workflow cha
 |Date|Description|Time|
 |-|-|-|
 |11/18|Setup repo|1hr|
-|Total|-|0|
+|11/19|Project Design (on paper)|2hr|
+|11/21|Work on summary|30 min|
+|Total|-|3-1/2|
