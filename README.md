@@ -1,7 +1,14 @@
 # Budget-App
 Final project for cs 452 that uses a scheduler I built to run weekly and update my budget.
 
+## Summary
+This is a two-part project. The first part is creating a scheduler on my raspberry pi using a priority queue scheduler. The second part is creating a pipeline that reads my emails (using an email worker), if the email is from USAA and contains a transaction, it will send the transaction to my raspberry pi where it will ingest it and then at the end of the week it will send me a transaction summary to my email.
+<img width="1408" height="768" alt="Gemini_Generated_Image_neaceaneaceaneac" src="https://github.com/user-attachments/assets/ddde7953-2d8a-4b44-90ca-a054fab5a78b" />
 
+
+
+
+# Time Tracking
 |Date|Description|Time|
 |-|-|-|
 |11/18|Setup repo|1hr|
