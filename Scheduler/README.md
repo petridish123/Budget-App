@@ -71,7 +71,19 @@ A job may include a `sqlite` object. Its `schema` describes a table and columns,
 }
 ```
 
-The table is stored in the same `scheduler.sqlite3` file as the queue. For larger or more complex ERDs, add foreign keys and indexes in a database migration instead of sending raw DDL through the HTTP endpoint.
+The table is stored in the same `scheduler.sqlite3` file as the queue. For a multi-table schema with relationships, send the SQL source as a string instead. The scheduler accepts it as `"sqlite": {"sql": "..."}` (or as a string value for `"sqlite"`). This mode supports `CREATE TABLE`, `CREATE INDEX`, and `PRAGMA foreign_keys = ON`; other statements, including `DROP`, data changes, triggers, views, and other PRAGMAs, are rejected. Foreign-key checking is enabled on every scheduler database connection.
+
+For example, the contents of `budget_tables.sql` can be sent in a job like this (with the SQL string escaped as valid JSON):
+
+```json
+{
+  "run_at": "2026-12-01T08:00:00-07:00",
+  "files": ["weekly_summary.py"],
+  "sqlite": {
+    "sql": "PRAGMA foreign_keys = ON;\nCREATE TABLE categories (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);\nCREATE TABLE transactions (id INTEGER PRIMARY KEY, transaction_date TEXT NOT NULL, name TEXT NOT NULL, amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0), transaction_type TEXT NOT NULL CHECK (transaction_type IN ('expense', 'income', 'transfer')), category_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (category_id) REFERENCES categories(id));\nCREATE INDEX idx_transactions_date ON transactions(transaction_date);"
+  }
+}
+```
 
 ## Endpoints
 

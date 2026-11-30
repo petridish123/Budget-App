@@ -88,6 +88,7 @@ class SchedulerStore:
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.db_path, timeout=30)
         connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
     def _initialize_db(self) -> None:
@@ -133,6 +134,13 @@ class SchedulerStore:
             )
 
     def add_sqlite_records(self, payload: Any) -> dict[str, Any]:
+        if isinstance(payload, str):
+            return self.execute_schema_sql(payload)
+        if isinstance(payload, dict) and "sql" in payload:
+            if "schema" in payload or "rows" in payload:
+                raise SchemaRequestError("Provide either sqlite.sql or schema/rows, not both")
+            return self.execute_schema_sql(payload["sql"])
+
         table, columns, rows = validate_schema_and_rows(payload)
         quoted_table = f'"{table}"'
         definitions = []
@@ -163,6 +171,82 @@ class SchedulerStore:
                     connection.execute(f"INSERT INTO {quoted_table} DEFAULT VALUES")
         return {"table": table, "columns": names, "inserted": len(rows)}
 
+    def execute_schema_sql(self, sql: Any) -> dict[str, Any]:
+        """Execute schema-only SQL with an SQLite authorizer limiting its effects."""
+        if not isinstance(sql, str) or not sql.strip():
+            raise SchemaRequestError("sqlite SQL must be a non-empty string")
+        if len(sql.encode("utf-8")) > 1024 * 1024:
+            raise SchemaRequestError("sqlite SQL cannot exceed 1 MiB")
+        statements = split_sql_statements(sql)
+        if not statements:
+            raise SchemaRequestError("sqlite SQL must contain at least one statement")
+        if len(statements) > 100:
+            raise SchemaRequestError("sqlite SQL cannot contain more than 100 statements")
+
+        def authorize(action: int, arg1: str | None, arg2: str | None,
+                      database: str | None, trigger: str | None) -> int:
+            del database, trigger
+            if action == sqlite3.SQLITE_CREATE_TABLE:
+                table = (arg1 or "").lower()
+                return sqlite3.SQLITE_DENY if table == "scheduler_jobs" or table.startswith("sqlite_") else sqlite3.SQLITE_OK
+            if action == sqlite3.SQLITE_CREATE_INDEX:
+                index_name = (arg1 or "").lower()
+                table = (arg2 or "").lower()
+                internal_index = index_name.startswith("sqlite_") and not index_name.startswith("sqlite_autoindex_")
+                forbidden = table == "scheduler_jobs" or internal_index
+                return sqlite3.SQLITE_DENY if forbidden else sqlite3.SQLITE_OK
+            if action == sqlite3.SQLITE_READ:
+                return sqlite3.SQLITE_DENY if (arg1 or "").lower() == "scheduler_jobs" else sqlite3.SQLITE_OK
+            if action == sqlite3.SQLITE_PRAGMA:
+                pragma = (arg1 or "").lower()
+                value = (arg2 or "").upper()
+                if pragma == "foreign_keys" and value in {"", "1", "ON", "TRUE"}:
+                    return sqlite3.SQLITE_OK
+                return sqlite3.SQLITE_DENY
+            if action == sqlite3.SQLITE_FUNCTION:
+                function = (arg2 or arg1 or "").lower()
+                allowed_functions = {"length", "trim", "lower", "upper", "abs", "coalesce", "round"}
+                return sqlite3.SQLITE_OK if function in allowed_functions else sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_DENY
+
+        def is_pragma(statement: str) -> bool:
+            # Permit leading whitespace and SQL comments before a PRAGMA.
+            remaining = statement.lstrip()
+            while True:
+                if remaining.startswith("--"):
+                    _, separator, remaining = remaining.partition("\n")
+                    if not separator:
+                        return False
+                    remaining = remaining.lstrip()
+                elif remaining.startswith("/*"):
+                    end = remaining.find("*/", 2)
+                    if end < 0:
+                        return False
+                    remaining = remaining[end + 2:].lstrip()
+                else:
+                    return remaining[:6].upper() == "PRAGMA"
+
+        pragmas = [statement for statement in statements if is_pragma(statement)]
+        schema_statements = [statement for statement in statements if not is_pragma(statement)]
+        connection = self._connect()
+        connection.set_authorizer(authorize)
+        try:
+            # PRAGMA foreign_keys must be set before beginning the schema transaction.
+            for statement in pragmas:
+                connection.execute(statement)
+            if schema_statements:
+                connection.execute("BEGIN")
+                for statement in schema_statements:
+                    connection.execute(statement)
+                connection.commit()
+        except sqlite3.Error as exc:
+            connection.rollback()
+            raise SchemaRequestError(f"SQL schema was rejected: {exc}") from exc
+        finally:
+            connection.set_authorizer(None)
+            connection.close()
+        return {"executed_statements": len(statements)}
+
     def list_jobs(self) -> list[dict[str, Any]]:
         with self._connect() as connection:
             rows = connection.execute(
@@ -186,3 +270,21 @@ class SchedulerStore:
 
 def to_iso(timestamp: float | None) -> str | None:
     return datetime.fromtimestamp(timestamp, timezone.utc).isoformat() if timestamp is not None else None
+
+
+def split_sql_statements(sql: str) -> list[str]:
+    """Split SQL at complete SQLite statements, including semicolons in strings/comments."""
+    statements = []
+    pending: list[str] = []
+    for character in sql:
+        pending.append(character)
+        if character == ";":
+            candidate = "".join(pending)
+            if sqlite3.complete_statement(candidate):
+                if candidate.strip():
+                    statements.append(candidate)
+                pending = []
+    trailing = "".join(pending)
+    if trailing.strip():
+        statements.append(trailing)
+    return statements
