@@ -2,6 +2,8 @@
 
 A small Python 3.10+ scheduler that accepts timed jobs over HTTP, keeps them in a priority queue, and persists them in SQLite. It uses only the Python standard library, including `sqlite3`, so there are no packages to install.
 
+The code is split by responsibility: `job.py` defines the job object and time parsing, `script_safety.py` screens Python files, `storage.py` handles SQLite, `job_scheduler.py` manages the priority queue and runs scripts, and `http_api.py` handles HTTP requests. Run `scheduler.py` as the application entry point.
+
 ## Run it
 
 On the Pi, copy this folder to the device and make a scripts folder containing the Python files the scheduler is allowed to run:
