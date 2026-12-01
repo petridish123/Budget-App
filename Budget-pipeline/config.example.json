@@ -1,0 +1,16 @@
+{
+  "gmail": {
+    "label_name": "USAA Transactions",
+    "credentials_file": "credentials.json",
+    "token_file": "token.json"
+  },
+  "database": "../Scheduler/data/scheduler.sqlite3",
+  "schema": "budget_tables.sql",
+  "patterns": {
+    "amount_pattern": "\\bwas charged\\s+\\$?(?P<amount>-?[0-9,]+\\.\\d{2})",
+    "name_pattern": "\\bwas charged\\s+\\$?-?[0-9,]+\\.\\d{2}\\s+at\\s+(?P<name>.+?)[.]?\\s*$",
+    "type_pattern": "^Type:\\s*(?P<type>expense|income|transfer)\\s*$",
+    "category_pattern": "^Category:\\s*(?P<category>.+?)\\s*$",
+    "default_type": "expense"
+  }
+}

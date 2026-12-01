@@ -1,11 +1,11 @@
 PRAGMA foreign_keys = ON;
 
-CREATE TABLE categories (
+CREATE TABLE IF NOT EXISTS categories (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE
 );
 
-CREATE TABLE transactions (
+CREATE TABLE IF NOT EXISTS transactions (
     id INTEGER PRIMARY KEY,
     transaction_date TEXT NOT NULL,
     name TEXT NOT NULL,
@@ -17,6 +17,6 @@ CREATE TABLE transactions (
     FOREIGN KEY (category_id) REFERENCES categories(id)
 );
 
-CREATE INDEX idx_transactions_date
+CREATE INDEX IF NOT EXISTS idx_transactions_date
     ON transactions(transaction_date);
 

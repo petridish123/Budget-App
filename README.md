@@ -23,4 +23,5 @@ Sql table:
 |11/19|Project Design (on paper)|2hr|
 |11/21|Work on summary|30 min|
 |11/30| Setting up initial scheduler|2 hr|
+|12/1| Setting up the budget job|10 hr|
 |Total|-| - |
