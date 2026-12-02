@@ -5,8 +5,10 @@ from __future__ import annotations
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Iterator
+from zoneinfo import ZoneInfo
 
 from gmail_client import GmailMessage
 from transaction_parser import TransactionParser, UnparsedEmail
@@ -140,3 +142,15 @@ class BudgetDatabase:
             else:
                 summary.unparsed += 1
         return summary
+
+    def expense_total_last_7_days(self, timezone_name: str) -> tuple[str, str, int]:
+        local_today = datetime.now(ZoneInfo(timezone_name)).date()
+        start_date = local_today - timedelta(days=6)
+        end_date = local_today
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT COALESCE(SUM(amount_cents), 0) AS total_cents FROM transactions "
+                "WHERE transaction_type = 'expense' AND transaction_date BETWEEN ? AND ?",
+                (start_date.isoformat(), end_date.isoformat()),
+            ).fetchone()
+        return start_date.isoformat(), end_date.isoformat(), int(row["total_cents"])

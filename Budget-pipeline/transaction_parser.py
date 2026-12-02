@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 class UnparsedEmail(ValueError):
@@ -41,11 +42,18 @@ def _capture(pattern: str | None, text: str, field_name: str, required: bool = F
 
 
 class TransactionParser:
-    def __init__(self, config: dict[str, Any]):
+    def __init__(self, config: dict[str, Any], timezone_name: str = "America/Denver"):
         self.amount_pattern = config.get("amount_pattern")
         self.name_pattern = config.get("name_pattern")
         self.type_pattern = config.get("type_pattern")
         self.category_pattern = config.get("category_pattern")
+        self.timezone_name = timezone_name
+        if not isinstance(self.timezone_name, str):
+            raise ValueError("timezone must be a timezone name")
+        try:
+            self.timezone = ZoneInfo(self.timezone_name)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError(f"Unknown timezone: {self.timezone_name}") from exc
         for field_name, pattern in (
             ("amount_pattern", self.amount_pattern),
             ("name_pattern", self.name_pattern),
@@ -84,11 +92,14 @@ class TransactionParser:
             raise UnparsedEmail("Transaction name is empty")
 
         try:
-            transaction_date = datetime.fromisoformat(
+            received_datetime = datetime.fromisoformat(
                 email_received_at.replace("Z", "+00:00")
-            ).date().isoformat()
+            )
         except ValueError as exc:
             raise UnparsedEmail("Email received date is invalid") from exc
+        if received_datetime.tzinfo is None:
+            received_datetime = received_datetime.replace(tzinfo=timezone.utc)
+        transaction_date = received_datetime.astimezone(self.timezone).date().isoformat()
 
         type_value = _capture(self.type_pattern, body, "type")
         transaction_type = (type_value or self.default_type).strip().lower()

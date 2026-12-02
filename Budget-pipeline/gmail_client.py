@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from email.message import EmailMessage as MimeEmailMessage
 from pathlib import Path
 from typing import Iterator
 
@@ -15,7 +17,10 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
 
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+SCOPES = [
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/gmail.send",
+]
 
 
 @dataclass(frozen=True)
@@ -114,6 +119,17 @@ class GmailLabelReader:
     def _credentials(credentials_path: Path, token_path: Path, authorize: bool) -> Credentials:
         credentials = None
         if token_path.is_file() and not authorize:
+            try:
+                token_info = json.loads(token_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise RuntimeError(f"Could not read OAuth token file: {token_path}") from exc
+            granted_scopes = set(token_info.get("scopes", []))
+            missing_scopes = set(SCOPES) - granted_scopes
+            if missing_scopes:
+                raise RuntimeError(
+                    "OAuth permissions changed. Run 'python job.py authorize' again to grant "
+                    "Gmail read and send access."
+                )
             credentials = Credentials.from_authorized_user_file(str(token_path), SCOPES)
 
         if credentials and credentials.expired and credentials.refresh_token:
@@ -171,6 +187,18 @@ class GmailLabelReader:
             page_token = response.get("nextPageToken")
             if not page_token:
                 break
+
+    def send_to_self(self, subject: str, body: str) -> None:
+        email_address = self.service.users().getProfile(userId="me").execute()["emailAddress"]
+        message = MimeEmailMessage()
+        message["To"] = email_address
+        message["From"] = email_address
+        message["Subject"] = subject
+        message.set_content(body)
+        encoded_message = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+        self.service.users().messages().send(
+            userId="me", body={"raw": encoded_message}
+        ).execute()
 
 
 def _resolve_path(config_dir: Path, value: str) -> Path:

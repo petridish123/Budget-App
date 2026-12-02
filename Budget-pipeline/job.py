@@ -51,9 +51,25 @@ def run(config_path: Path, authorize: bool) -> None:
     )
     schema_path = resolve_config_path(config_dir, config.get("schema", "budget_tables.sql"))
     database = BudgetDatabase(database_path, schema_path)
-    parser = TransactionParser(config["patterns"])
+    timezone_name = config.get("timezone", "America/Denver")
+    parser = TransactionParser(config["patterns"], timezone_name=timezone_name)
     summary = database.import_messages(reader.messages(), parser)
-    print(json.dumps(summary.__dict__, indent=2))
+    start_date, end_date, total_cents = database.expense_total_last_7_days(timezone_name)
+    total_amount = f"${total_cents // 100:,}.{total_cents % 100:02d}"
+    subject = "Your 7-day spending total"
+    body = (
+        f"Your total spending from {start_date} through {end_date} "
+        f"({timezone_name}) was {total_amount}."
+    )
+    reader.send_to_self(subject, body)
+    result = summary.__dict__.copy()
+    result.update(
+        email_sent=True,
+        report_start_date=start_date,
+        report_end_date=end_date,
+        spending_total=total_amount,
+    )
+    print(json.dumps(result, indent=2))
 
 
 def main() -> None:
