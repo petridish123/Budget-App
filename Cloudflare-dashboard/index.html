@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Budget · Monthly activity</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Budget home"><span class="brand-mark">B</span> Budget</a>
+      <span class="secure-label"><span class="secure-dot"></span> Private dashboard</span>
+    </header>
+
+    <section class="intro">
+      <div><p class="eyebrow">YOUR MONEY, IN VIEW</p><h1>Monthly activity</h1><p class="subhead">Transactions imported from your account alerts.</p></div>
+      <label class="month-picker">Month <input id="month" type="month" aria-label="Choose month"></label>
+    </section>
+
+    <section class="summary-card" aria-live="polite">
+      <div><p class="eyebrow">SPENT THIS MONTH</p><p class="total" id="total">—</p><p class="summary-caption" id="period">Loading your transactions…</p></div>
+      <div class="summary-icon" aria-hidden="true">↗</div>
+    </section>
+
+    <section class="transactions-section">
+      <div class="section-heading"><div><h2>Transactions</h2><p id="count">—</p></div><span class="sort-label">Newest first <span aria-hidden="true">⌄</span></span></div>
+      <div class="table-wrap"><table><thead><tr><th scope="col">TRANSACTION</th><th scope="col">DATE</th><th scope="col">CATEGORY</th><th scope="col" class="amount-col">AMOUNT</th></tr></thead><tbody id="rows"><tr><td colspan="4" class="state">Loading transactions…</td></tr></tbody></table></div>
+      <p class="footnote">Categories can be added to transactions later.</p>
+    </section>
+    <footer>Transaction details are private to your account.</footer>
+  </main>
+  <script src="app.js" defer></script>
+</body>
+</html>

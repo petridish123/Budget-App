@@ -1,6 +1,6 @@
 # Budget email pipeline
 
-This worker reads every message carrying one configured Gmail label, parses transaction fields in memory, inserts only transaction values into SQLite, and emails the authenticated Gmail account a seven-day expense total. It uses Gmail OAuth 2.0 with `gmail.readonly` to read messages and `gmail.send` to send the report. Email bodies, subjects, senders, and message IDs are not stored in the database. Messages that do not match the required patterns are skipped and counted in the run summary.
+This worker reads every message carrying one configured Gmail label, parses transaction fields in memory, and inserts only transaction values into SQLite. It uses Gmail OAuth 2.0 with the read-only `gmail.readonly` permission. Email bodies, subjects, senders, and message IDs are not stored in the database. Messages that do not match the required patterns are skipped and counted in the run summary.
 
 The Gmail API returns messages filtered by label ID, and the worker resolves the configured label name before listing messages. See Google's [Python Gmail API quickstart](https://developers.google.com/workspace/gmail/api/quickstart/python) and [`users.messages.list`](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list) reference.
 
@@ -17,14 +17,14 @@ The Gmail API returns messages filtered by label ID, and the worker resolves the
    ```
 
 3. Copy `config.example.json` to `config.json`. Set `gmail.label_name` to the exact Gmail label and configure the amount and name patterns to match the transaction email body. The included patterns match a charge-alert sentence like `... was charged $12.34 at Example Store.` The transaction date comes from when Gmail received the message.
-4. Add `gmail.readonly` and `gmail.send` to the OAuth consent screen's Data Access scopes. Authorize once and run an import:
+4. Add only `gmail.readonly` to the OAuth consent screen's Data Access scopes. Authorize once and run an import:
 
    ```sh
    python job.py authorize
    python job.py run
    ```
 
-The first command opens Google's OAuth consent flow and saves a refresh token as `token.json`. Since the worker now needs `gmail.send`, run `python job.py authorize` again to replace an older read-only token. The report is sent from and to the Gmail account authorized by OAuth. On a headless Pi, complete authorization on a trusted machine and securely copy both OAuth files to the Pi, or use SSH port forwarding for the local OAuth callback. Keep `credentials.json`, `token.json`, and `config.json` private; the repository ignores them. On Linux, set their permissions to `600`.
+The first command opens Google's OAuth consent flow and saves a refresh token as `token.json`. If you previously authorized send access, run `python job.py authorize` again to replace the token with read-only access. On a headless Pi, complete authorization on a trusted machine and securely copy both OAuth files to the Pi, or use SSH port forwarding for the local OAuth callback. Keep `credentials.json`, `token.json`, and `config.json` private; the repository ignores them. On Linux, set their permissions to `600`.
 
 Treat both OAuth files as sensitive: `credentials.json` identifies the OAuth client, while `token.json` contains user authorization tokens and can be used to obtain Gmail access. Keep them out of Git, restrict access to your account, and do not send them in chat or email. If either file is exposed, revoke the app's Google Account access; if the client file was exposed, also rotate or replace that OAuth client in Google Cloud. See Google's [OAuth security best practices](https://developers.google.com/identity/protocols/oauth2/resources/best-practices).
 

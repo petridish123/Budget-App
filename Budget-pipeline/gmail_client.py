@@ -7,7 +7,6 @@ import json
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from email.message import EmailMessage as MimeEmailMessage
 from pathlib import Path
 from typing import Iterator
 
@@ -17,10 +16,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
 
-SCOPES = [
-    "https://www.googleapis.com/auth/gmail.readonly",
-    "https://www.googleapis.com/auth/gmail.send",
-]
+SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 
 
 @dataclass(frozen=True)
@@ -128,7 +124,7 @@ class GmailLabelReader:
             if missing_scopes:
                 raise RuntimeError(
                     "OAuth permissions changed. Run 'python job.py authorize' again to grant "
-                    "Gmail read and send access."
+                    "Gmail read access."
                 )
             credentials = Credentials.from_authorized_user_file(str(token_path), SCOPES)
 
@@ -187,19 +183,6 @@ class GmailLabelReader:
             page_token = response.get("nextPageToken")
             if not page_token:
                 break
-
-    def send_to_self(self, subject: str, body: str) -> None:
-        email_address = self.service.users().getProfile(userId="me").execute()["emailAddress"]
-        message = MimeEmailMessage()
-        message["To"] = email_address
-        message["From"] = email_address
-        message["Subject"] = subject
-        message.set_content(body)
-        encoded_message = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
-        self.service.users().messages().send(
-            userId="me", body={"raw": encoded_message}
-        ).execute()
-
 
 def _resolve_path(config_dir: Path, value: str) -> Path:
     path = Path(value).expanduser()
