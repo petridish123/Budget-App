@@ -37,10 +37,10 @@ There isn't much to demo since most of it happens on a headless server, but this
 - Security with a local machine (don't keep your email on a machine that anyone on the internet can access)
 
 ## Ai diclosure
-I utilized Ai to generate a lot of but not all of the code for this project. I do not currently have any generative ai creating summaries for the emails but I do plan on using jev in the near future to 
+I utilized Ai to generate a lot of but not all of the code for this project. I do not currently have any generative ai creating summaries for the emails but I do plan on using jev in the near future to categorize transactions.
 
 ## Additional info
-
+-
 
 
 # Time Tracking
