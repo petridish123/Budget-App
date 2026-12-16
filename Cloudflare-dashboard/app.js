@@ -31,7 +31,8 @@ function render(data, month) {
   rows.innerHTML = transactions.map((transaction) => {
     const isIncome = transaction.transaction_type === 'income';
     const amount = `${isIncome ? '+' : '−'}${money(transaction.amount_cents, data.currency || 'USD')}`;
-    return `<tr><td><div class="merchant">${safeText(transaction.name)}</div><span class="type-pill">${safeText(transaction.transaction_type || 'expense')}</span></td><td>${safeText(transaction.transaction_date)}</td><td class="${transaction.category ? '' : 'category-empty'}">${safeText(transaction.category || 'Uncategorized')}</td><td class="amount ${isIncome ? 'income' : ''}">${safeText(amount)}</td></tr>`;
+    const options = (data.categories || []).map((category) => `<option value="${safeText(category)}" ${category === transaction.category ? 'selected' : ''}>${safeText(category)}</option>`).join('');
+    return `<tr><td><div class="merchant">${safeText(transaction.name)}</div><span class="type-pill">${safeText(transaction.transaction_type || 'expense')}</span></td><td>${safeText(transaction.transaction_date)}</td><td><select class="category-select" data-id="${transaction.id}" aria-label="Category for ${safeText(transaction.name)}"><option value="">Uncategorized</option>${options}<option value="__new__">+ Add category…</option></select></td><td class="amount ${isIncome ? 'income' : ''}">${safeText(amount)}</td></tr>`;
   }).join('');
 }
 
@@ -52,4 +53,21 @@ async function loadMonth(month) {
 
 monthInput.value = currentMonth();
 monthInput.addEventListener('change', () => loadMonth(monthInput.value || currentMonth()));
+rows.addEventListener('change', async (event) => {
+  const select = event.target.closest('.category-select');
+  if (!select) return;
+  let category = select.value;
+  if (category === '__new__') {
+    category = window.prompt('New category name')?.trim();
+    if (!category) { select.value = ''; return; }
+  }
+  try {
+    const response = await fetch('/api/category', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ transaction_id: Number(select.dataset.id), category }) });
+    if (!response.ok) throw new Error('Could not save category');
+    await loadMonth(monthInput.value);
+  } catch (error) {
+    window.alert(error.message);
+    await loadMonth(monthInput.value);
+  }
+});
 loadMonth(monthInput.value);

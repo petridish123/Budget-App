@@ -43,7 +43,7 @@ class Handler(SimpleHTTPRequestHandler):
             connection = sqlite3.connect(f"file:{DB_PATH.as_posix()}?mode=ro", uri=True, timeout=5)
             connection.row_factory = sqlite3.Row
             results = connection.execute(
-                "SELECT t.transaction_date, t.name, t.amount_cents, t.transaction_type, c.name AS category "
+                "SELECT t.id, t.transaction_date, t.name, t.amount_cents, t.transaction_type, c.name AS category "
                 "FROM transactions t LEFT JOIN categories c ON c.id = t.category_id "
                 "WHERE t.transaction_date >= ? AND t.transaction_date < ? "
                 "ORDER BY t.transaction_date DESC, t.id DESC",
@@ -54,6 +54,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "WHERE transaction_type = 'expense' AND transaction_date >= ? AND transaction_date < ?",
                 (start, end),
             ).fetchone()[0]
+            categories = connection.execute("SELECT name FROM categories ORDER BY name COLLATE NOCASE").fetchall()
             connection.close()
         except sqlite3.Error:
             self._json(503, {"error": "Budget database unavailable"})
@@ -63,7 +64,46 @@ class Handler(SimpleHTTPRequestHandler):
             "currency": "USD",
             "monthly_total_cents": int(total),
             "transactions": [dict(row) for row in results],
+            "categories": [row[0] for row in categories],
         })
+
+    def do_POST(self) -> None:
+        if urlparse(self.path).path != "/api/category":
+            self.send_error(404)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length < 1 or length > 4096:
+                raise ValueError
+            payload = json.loads(self.rfile.read(length))
+            transaction_id = int(payload["transaction_id"])
+            name = str(payload["category"]).strip()
+            if not name or len(name) > 80:
+                raise ValueError
+        except (ValueError, TypeError, KeyError, json.JSONDecodeError):
+            self._json(400, {"error": "Provide a transaction and category name (1–80 characters)."})
+            return
+        try:
+            connection = sqlite3.connect(DB_PATH, timeout=5)
+            connection.execute("PRAGMA foreign_keys = ON")
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("INSERT OR IGNORE INTO categories(name) VALUES (?)", (name,))
+            category_id = connection.execute("SELECT id FROM categories WHERE name = ? COLLATE NOCASE", (name,)).fetchone()
+            if not category_id:
+                connection.rollback()
+                self._json(400, {"error": "Invalid category."})
+                return
+            cursor = connection.execute("UPDATE transactions SET category_id = ? WHERE id = ?", (category_id[0], transaction_id))
+            if cursor.rowcount == 0:
+                connection.rollback()
+                self._json(404, {"error": "Transaction not found."})
+                return
+            connection.commit()
+            connection.close()
+        except sqlite3.Error:
+            self._json(503, {"error": "Could not save category."})
+            return
+        self._json(200, {"category": name})
 
     def end_headers(self) -> None:
         self.send_header("X-Content-Type-Options", "nosniff")
